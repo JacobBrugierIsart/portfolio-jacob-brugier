@@ -270,9 +270,24 @@ window.addEventListener('DOMContentLoaded', () => {
 
 /* ---------- Header: solid background once the page is scrolled ---------- */
 const siteHeader = document.querySelector('header');
+let lastScrollY = window.scrollY;
 function updateHeader() {
-    siteHeader.classList.toggle('scrolled', window.scrollY > 20);
+    const y = window.scrollY;
+    siteHeader.classList.toggle('scrolled', y > 20);
+
+    // Hide while scrolling down, come back as soon as the visitor scrolls up
+    if (document.documentElement.classList.contains('modal-open')) return;
+    if (y < 120 || siteHeader.contains(document.activeElement)) {
+        siteHeader.classList.remove('tucked');
+    } else if (y > lastScrollY + 6) {
+        siteHeader.classList.add('tucked');
+    } else if (y < lastScrollY - 6) {
+        siteHeader.classList.remove('tucked');
+    }
+    if (Math.abs(y - lastScrollY) > 6) lastScrollY = y;
 }
+// Keyboard users tabbing into the menu always see it
+siteHeader.addEventListener('focusin', () => siteHeader.classList.remove('tucked'));
 window.addEventListener('scroll', updateHeader, { passive: true });
 updateHeader();
 
@@ -458,49 +473,83 @@ document.addEventListener('keydown', (e) => {
    ===================================================================== */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- Sky: night -> twilight -> dawn while scrolling ---------- */
+/* ---------- Sky: pixel-art bands from night (top of the page) to dawn (footer) ----------
+   The sky is painted along the whole page, so scrolling down "climbs" towards the dawn.
+   Flat colour bands with a 4px checkerboard dither on every edge, like a 16-bit game. */
 const sky = document.querySelector('.sky');
 const snowBank = document.querySelector('.snow-bank');
 const dawnSun = document.querySelector('.dawn-sun');
+const mountainLayers = Array.from(document.querySelectorAll('.mountains > div'));
 
-// Each key: [scroll progress, top colour, middle colour, bottom colour]
-const skyKeys = [
-    [0.00, [10, 25, 53],  [11, 26, 60],  [7, 19, 48]],
-    [0.40, [12, 26, 66],  [34, 33, 96],  [66, 41, 112]],
-    [0.75, [26, 32, 96],  [92, 47, 120], [214, 92, 128]],
-    [1.00, [38, 48, 122], [150, 66, 128], [255, 164, 120]]
+const skyBands = [
+    [10, 25, 53], [12, 27, 61], [15, 30, 70], [19, 33, 79], [24, 36, 88], [31, 40, 96],
+    [40, 44, 104], [54, 49, 111], [76, 57, 117], [106, 70, 121], [140, 86, 124], [176, 106, 124]
 ];
+const rgb = c => `rgb(${c.join(',')})`;
+let bandHeight = 1;
 
 const smooth = (a, b, x) => {
     const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
     return t * t * (3 - 2 * t);
 };
 
-function skyColorsAt(p) {
-    let i = 0;
-    while (i < skyKeys.length - 2 && p > skyKeys[i + 1][0]) i++;
-    const [p0, ...c0] = skyKeys[i];
-    const [p1, ...c1] = skyKeys[i + 1];
-    const t = smooth(0, 1, (p - p0) / (p1 - p0));
-    return c0.map((col, k) => col.map((v, j) => Math.round(v + (c1[k][j] - v) * t)));
+function paintSky() {
+    // body height, not scrollHeight: the sky itself must never keep the page taller than its content
+    const pageHeight = Math.max(document.body.offsetHeight, window.innerHeight);
+    const n = skyBands.length;
+    bandHeight = Math.max(4, Math.round(pageHeight / n / 4) * 4);     // stay on the 4px pixel grid
+    const stops = skyBands.map((c, i) => `${rgb(c)} ${i * bandHeight}px ${(i + 1) * bandHeight}px`);
+    const dither = [];
+    for (let i = 1; i < n; i++) {
+        const y = i * bandHeight;
+        dither.push(`repeating-conic-gradient(${rgb(skyBands[i])} 0 25%, transparent 0 50%) 0 ${y - 8}px / 8px 8px repeat-x`);
+        dither.push(`repeating-conic-gradient(${rgb(skyBands[i - 1])} 0 25%, transparent 0 50%) 4px ${y}px / 8px 8px repeat-x`);
+    }
+    sky.style.height = pageHeight + 'px';
+    sky.style.background = dither.join(', ') +
+        `, linear-gradient(180deg, ${stops.join(', ')}, ${rgb(skyBands[n - 1])} ${n * bandHeight}px)`;
 }
 
+const reduceParallax = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let skyQueued = false;
 function updateSky() {
     skyQueued = false;
     const max = document.documentElement.scrollHeight - window.innerHeight;
     const p = max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
-    const [top, mid, bottom] = skyColorsAt(p).map(c => `rgb(${c.join(',')})`);
-    sky.style.background = `linear-gradient(180deg, ${top} 0%, ${mid} 55%, ${bottom} 100%)`;
+
+    // the header takes the colour of the band currently at the top of the screen
+    const band = skyBands[Math.min(skyBands.length - 1, Math.floor(window.scrollY / bandHeight))];
+    document.documentElement.style.setProperty('--sky-top', rgb(band));
+
     snowBank.style.setProperty('--bank', smooth(0.05, 0.6, p).toFixed(3));
     dawnSun.style.setProperty('--sunrise', smooth(0.8, 1, p).toFixed(3));
+
+    // parallax: the mountains sink as you climb, the nearest ones faster
+    if (!reduceParallax) {
+        mountainLayers.forEach(layer => {
+            const sink = Math.round(p * 140 * Number(layer.dataset.depth) / 4) * 4;
+            layer.style.transform = `translateY(${sink}px)`;
+        });
+    }
 }
 function queueSky() {
     if (!skyQueued) { skyQueued = true; requestAnimationFrame(updateSky); }
 }
+
+let skyPaintQueued = false;
+function queuePaint() {
+    if (skyPaintQueued) return;
+    skyPaintQueued = true;
+    requestAnimationFrame(() => { skyPaintQueued = false; paintSky(); updateSky(); });
+}
+
 window.addEventListener('scroll', queueSky, { passive: true });
-window.addEventListener('resize', queueSky);
+window.addEventListener('resize', queuePaint);
+// page height changes (filters, images loading) -> repaint the bands
+new ResizeObserver(queuePaint).observe(document.body);
+paintSky();
 updateSky();
+
 
 /* ---------- One colour per project (cartridge glow + pop-up) ---------- */
 document.querySelectorAll('.cartouche').forEach(cartouche => {

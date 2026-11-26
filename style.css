@@ -1317,16 +1317,58 @@ html.modal-open body { overflow: hidden; }
    Pixel art lives in assets/deco/ (1 art pixel = 4 screen px).
    ===================================================================== */
 
-/* ---------- Sky: night at the top of the page, dawn at the bottom ---------- */
+/* ---------- Sky: pixel bands along the whole page, night at the top, dawn at the footer ----------
+   Bands and dithering are painted by Javascript.js (they depend on the page height). */
 body { background: #050f24; }
 
 .sky {
-    position: fixed;
-    inset: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 100%;
     z-index: -3;
     pointer-events: none;
-    /* Night; Javascript.js blends it towards dawn while scrolling */
-    background: linear-gradient(180deg, #0a1935 0%, #0b1a3c 55%, #071330 100%);
+    background: #0a1935;
+}
+
+/* ---------- Parallax mountains (assets/deco/mountains-*.svg, 1 art pixel = --mpx) ---------- */
+.mountains { --mpx: 4px; }
+
+.mountains > div {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: calc(320 * var(--mpx)) 100%;
+    will-change: transform;
+}
+
+.mountains-far {
+    bottom: calc(24 * var(--mpx));
+    height: calc(110 * var(--mpx));
+    background-image: url("assets/deco/mountains-far.svg");
+    background-position: 0 bottom;
+}
+
+.mountains-mid {
+    bottom: calc(7 * var(--mpx));
+    height: calc(78 * var(--mpx));
+    background-image: url("assets/deco/mountains-mid.svg");
+    background-position: calc(-75 * var(--mpx)) bottom;
+}
+
+.mountains-near {
+    bottom: calc(-2 * var(--mpx));
+    height: calc(48 * var(--mpx));
+    background-image: url("assets/deco/mountains-near.svg");
+    background-position: calc(-150 * var(--mpx)) bottom;
+}
+
+@media (max-width: 600px) {
+    .mountains { --mpx: 3px; }
 }
 
 /* Snow piling up at the bottom of the screen, behind the content */
@@ -1395,35 +1437,82 @@ body { background: #050f24; }
 
 /* TV: cap on top of the PICO-8 screen */
 .snow-cap--tv {
-    width: 160px;
-    height: 20px;
-    left: 16%;
-    top: calc(0.8% - 16px);
-    background-image: url("assets/deco/snow-cap.svg");
+    width: 176px;                        /* 44 art px x 4 */
+    height: 40px;                        /* 10 art rows, baseline at row 6 */
+    left: 15%;
+    top: calc(0.8% - 24px);
+    background-image: url("assets/deco/cap-d.svg");
     z-index: 11;            /* above the TV frame image */
 }
 
-/* Cartridges: snow on the top edge, shaken off when the cartridge flips */
-.cartouche::before {
+/* Cartridges: a different snow pile on each one (centre + sometimes a shoulder),
+   shaken off when the cartridge flips.
+   Caps share one canvas: 10 art rows, baseline at row 6 = top edge of the cartridge
+   (centre part at 4% of the height, side "shoulders" at 5%). */
+.cartouche {
+    --spx: 4px;                          /* one art pixel */
+    --cap: url("assets/deco/cap-a.svg");
+    --cap-cols: 40;
+    --cap-x: 30%;
+    --cap-flip: 1;
+    --side: none;
+    --side-cols: 18;
+    --side-x: 80%;
+    --side-flip: 1;
+}
+
+.cartouche::before,
+.cartouche::after {
     content: "";
     position: absolute;
-    left: 27%;
-    top: calc(4% - 16px);
-    width: 160px;
-    height: 20px;
-    background: url("assets/deco/snow-cap.svg") no-repeat 0 0 / 100% 100%;
+    height: calc(10 * var(--spx));
+    background: no-repeat 0 0 / 100% 100%;
     pointer-events: none;
     z-index: 3;
-    transition: transform 0.35s steps(4), opacity 0.35s steps(4);
+    transition: translate 0.35s steps(4), opacity 0.35s steps(4);
 }
 
-.cartouche:nth-child(even)::before { left: auto; right: 27%; transform: scaleX(-1); }
+.cartouche::before {
+    left: var(--cap-x);
+    top: calc(4% - 6 * var(--spx));
+    width: calc(var(--cap-cols) * var(--spx));
+    background-image: var(--cap);
+    transform: scaleX(var(--cap-flip));
+}
 
-.cartouche:hover::before {
-    transform: translateY(26px);
+.cartouche::after {
+    left: var(--side-x);
+    top: calc(5% - 6 * var(--spx));
+    width: calc(var(--side-cols) * var(--spx));
+    background-image: var(--side);
+    transform: scaleX(var(--side-flip));
+}
+
+.cartouche:hover::before,
+.cartouche:hover::after {
+    translate: 0 26px;
     opacity: 0;
 }
-.cartouche:nth-child(even):hover::before { transform: scaleX(-1) translateY(26px); }
+
+/* one combination per cartridge */
+.cartouche:nth-child(6n+1) { --cap: url("assets/deco/cap-a.svg"); --cap-cols: 40; --cap-x: 30%;
+                             --side: url("assets/deco/cap-s1.svg"); --side-cols: 18; --side-x: 80%; }
+.cartouche:nth-child(6n+2) { --cap: url("assets/deco/cap-c.svg"); --cap-cols: 64; --cap-x: 23%; }
+.cartouche:nth-child(6n+3) { --cap: url("assets/deco/cap-b.svg"); --cap-cols: 30; --cap-x: 45%;
+                             --side: url("assets/deco/cap-s2.svg"); --side-cols: 24; --side-x: 3%; }
+.cartouche:nth-child(6n+4) { --cap: url("assets/deco/cap-d.svg"); --cap-cols: 44; --cap-x: 24%;
+                             --side: url("assets/deco/cap-s1.svg"); --side-cols: 18; --side-x: 80%; --side-flip: -1; }
+.cartouche:nth-child(6n+5) { --cap: url("assets/deco/cap-e.svg"); --cap-cols: 50; --cap-x: 26%;
+                             --side: url("assets/deco/cap-s2.svg"); --side-cols: 24; --side-x: 3%; --side-flip: -1; }
+.cartouche:nth-child(6n+6) { --cap: url("assets/deco/cap-a.svg"); --cap-cols: 40; --cap-x: 36%; --cap-flip: -1; }
+
+/* narrow cartridges (phones): smaller pixels, and shapes that fit the top */
+@media (max-width: 600px) {
+    .cartouche { --spx: 3px; }
+    .cartouche:nth-child(6n+2) { --cap: url("assets/deco/cap-a.svg"); --cap-cols: 40; --cap-x: 30%; }
+    .cartouche:nth-child(6n+3),
+    .cartouche:nth-child(6n+5) { --side: url("assets/deco/cap-s1.svg"); --side-cols: 18; }
+}
 
 /* ---------- One colour per project: coloured plastic cartridges ----------
    assets/cartridges/<id>-front.png / -back.png are Cartouche.png and CartoucheBack.png
@@ -1485,10 +1574,10 @@ footer { overflow-x: clip; }   /* the sun glow never widens the page */
     bottom: 100%;
     width: 124px;
     height: 124px;
-    z-index: -1;
+    z-index: -3;            /* above the sky, behind the parallax mountains */
     pointer-events: none;
     background: url("assets/deco/sun.svg") no-repeat center / 100% 100%;
-    transform: translateY(calc(108% - var(--sunrise, 0) * 80%));
+    transform: translateY(calc(108% - var(--sunrise, 0) * 125%));   /* ends well above the peaks */
 }
 
 .dawn-sun::after {
@@ -1510,13 +1599,13 @@ footer { overflow-x: clip; }   /* the sun glow never widens the page */
 
 /* ---------- Small screens ---------- */
 @media (max-width: 900px) {
-    .snow-cap--tv { width: 120px; height: 15px; top: calc(0.8% - 11px); }
+    .snow-cap--tv { width: 132px; height: 30px; top: calc(0.8% - 18px); }
     .hero-text { margin-top: 40px; }      /* room for the snow above the panel */
 }
 
 /* ---------- Respect "reduce motion" ---------- */
 @media (prefers-reduced-motion: reduce) {
-    .cartouche::before { transition: none; }
+    .cartouche::before, .cartouche::after { transition: none; }
 }
 
 /* Longer title (Game Designer & Programmer): put it under the name */
@@ -1552,4 +1641,40 @@ footer { overflow-x: clip; }   /* the sun glow never widens the page */
 /* Narrow panel (tablets, phones): smaller snow pixels so both heaps fit */
 @media (max-width: 1150px) {
     .snow-top { --px: 3px; }
+}
+
+/* ---------- Header: full-width bar tinted by the sky, hides while scrolling down ----------
+   --sky-top is set by Javascript.js (same colour as the top of the sky). */
+header {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+    transition: background-color 0.25s steps(4), padding 0.2s steps(3), transform 0.25s ease-out;
+}
+
+header.scrolled {
+    background: color-mix(in srgb, var(--sky-top, #0a1935) 86%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-bottom: 0;
+}
+
+/* slides up out of view (icicles included) when scrolling down */
+header.tucked { transform: translateY(calc(-100% - 12px)); }
+
+@media (min-width: 901px) {
+    /* bar spans the whole width, content stays on the 1200px column */
+    header { padding: 10px max(40px, calc((100% - 1200px) / 2 + 40px)); }
+    header.scrolled { padding-top: 6px; padding-bottom: 6px; }
+
+    .mountain-logo, h1, h1 span { transition: max-height 0.2s steps(3), font-size 0.2s steps(3); }
+    header.scrolled .mountain-logo { max-height: 56px; }
+    header.scrolled h1 { font-size: 22px; }
+    header.scrolled h1 span { font-size: 15px; margin-top: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header, .mountain-logo, h1, h1 span { transition: none; }
 }

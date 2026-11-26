@@ -19,8 +19,13 @@
     <link rel="apple-touch-icon" href="assets/CelesteImages/MountainLogo.png" />
 </head>
 <body>
-    <!-- Sky that goes from night to dawn while scrolling (colours set in Javascript.js) -->
+    <!-- Pixel sky (bands painted by Javascript.js) and parallax mountains -->
     <div class="sky" aria-hidden="true"></div>
+    <div class="mountains" aria-hidden="true">
+        <div class="mountains-far" data-depth="0.2"></div>
+        <div class="mountains-mid" data-depth="0.45"></div>
+        <div class="mountains-near" data-depth="0.8"></div>
+    </div>
     <div class="snow-container" id="snow"></div>
     <div class="snow-bank" aria-hidden="true"></div>
 
