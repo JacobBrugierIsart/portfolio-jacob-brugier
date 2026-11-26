@@ -261,7 +261,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const targetId = window.location.hash.substring(1); 
         const targetCartouche = document.getElementById(targetId);
         
-        if (targetCartouche) {
+        if (targetCartouche && !targetCartouche.classList.contains('project-off')) {
             targetCartouche.click();
             document.getElementById('projects').scrollIntoView({ behavior: 'smooth' });
         }
@@ -399,3 +399,189 @@ document.querySelectorAll('.cartouche').forEach(cartouche => {
         container.appendChild(tag);
     });
 });
+
+/* ---------- Pop-up: scroll lock, wheel & keyboard focus ---------- */
+const modalContent = modal.querySelector('.modal-content');
+modalContent.setAttribute('tabindex', '-1'); // focusable, so arrows / space / PageDown scroll the pop-up
+
+function isOpen(m) { return m.classList.contains('show'); }
+
+function syncModalState() {
+    const anyOpen = isOpen(modal) || isOpen(imageModal);
+    document.documentElement.classList.toggle('modal-open', anyOpen);
+}
+
+// React to every open/close, whichever code path toggles the "show" class
+let previewWasOpen = false;
+let photoWasOpen = false;
+new MutationObserver(() => {
+    const previewOpen = isOpen(modal);
+    if (previewOpen && !previewWasOpen) {
+        modalContent.scrollTop = 0;
+        modalContent.focus({ preventScroll: true });
+    }
+    previewWasOpen = previewOpen;
+    syncModalState();
+}).observe(modal, { attributes: true, attributeFilter: ['class'] });
+
+new MutationObserver(() => {
+    const photoOpen = isOpen(imageModal);
+    if (!photoOpen && photoWasOpen && isOpen(modal)) {
+        modalContent.focus({ preventScroll: true });
+    }
+    photoWasOpen = photoOpen;
+    syncModalState();
+}).observe(imageModal, { attributes: true, attributeFilter: ['class'] });
+
+// Wheel over the dark overlay (outside the pop-up box) scrolls the pop-up, never the page
+modal.addEventListener('wheel', (e) => {
+    if (modalContent.contains(e.target)) return; // native scrolling inside the box
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? modalContent.clientHeight : 1;
+    modalContent.scrollTop += e.deltaY * unit;
+}, { passive: false });
+
+// The photo viewer has nothing to scroll: swallow the wheel
+imageModal.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+
+// Escape closes the top-most pop-up
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (isOpen(imageModal)) imageModalClose.click();
+    else if (isOpen(modal)) modalClose.click();
+});
+
+
+/* =====================================================================
+   Creative pass: dawn sky, project colours,
+   click sparks and snowflakes that dodge the mouse.
+   ===================================================================== */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Sky: night -> twilight -> dawn while scrolling ---------- */
+const sky = document.querySelector('.sky');
+const snowBank = document.querySelector('.snow-bank');
+const dawnSun = document.querySelector('.dawn-sun');
+
+// Each key: [scroll progress, top colour, middle colour, bottom colour]
+const skyKeys = [
+    [0.00, [10, 25, 53],  [11, 26, 60],  [7, 19, 48]],
+    [0.40, [12, 26, 66],  [34, 33, 96],  [66, 41, 112]],
+    [0.75, [26, 32, 96],  [92, 47, 120], [214, 92, 128]],
+    [1.00, [38, 48, 122], [150, 66, 128], [255, 164, 120]]
+];
+
+const smooth = (a, b, x) => {
+    const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+    return t * t * (3 - 2 * t);
+};
+
+function skyColorsAt(p) {
+    let i = 0;
+    while (i < skyKeys.length - 2 && p > skyKeys[i + 1][0]) i++;
+    const [p0, ...c0] = skyKeys[i];
+    const [p1, ...c1] = skyKeys[i + 1];
+    const t = smooth(0, 1, (p - p0) / (p1 - p0));
+    return c0.map((col, k) => col.map((v, j) => Math.round(v + (c1[k][j] - v) * t)));
+}
+
+let skyQueued = false;
+function updateSky() {
+    skyQueued = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const p = max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
+    const [top, mid, bottom] = skyColorsAt(p).map(c => `rgb(${c.join(',')})`);
+    sky.style.background = `linear-gradient(180deg, ${top} 0%, ${mid} 55%, ${bottom} 100%)`;
+    snowBank.style.setProperty('--bank', smooth(0.05, 0.6, p).toFixed(3));
+    dawnSun.style.setProperty('--sunrise', smooth(0.8, 1, p).toFixed(3));
+}
+function queueSky() {
+    if (!skyQueued) { skyQueued = true; requestAnimationFrame(updateSky); }
+}
+window.addEventListener('scroll', queueSky, { passive: true });
+window.addEventListener('resize', queueSky);
+updateSky();
+
+/* ---------- One colour per project (cartridge glow + pop-up) ---------- */
+document.querySelectorAll('.cartouche').forEach(cartouche => {
+    cartouche.addEventListener('click', () => {
+        const c = cartouche.dataset.color || '#ff4f6d';
+        modal.style.setProperty('--accent', c);
+        modal.style.setProperty('--accent-dark', `color-mix(in srgb, ${c} 55%, #000)`);
+        modal.style.setProperty('--frame', `color-mix(in srgb, ${c} 45%, #061a2b)`);
+    });
+});
+
+/* ---------- Click "dash" sparks ---------- */
+const sparkColors = ['#ffffff', '#9be7ff', '#ff4f6d'];
+
+function burst(x, y, colors = sparkColors, count = 8, dist = 34) {
+    if (reduceMotion) return;
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        spark.className = 'dash-spark';
+        spark.style.left = (x - 3) + 'px';
+        spark.style.top = (y - 3) + 'px';
+        spark.style.background = colors[i % colors.length];
+        document.body.appendChild(spark);
+        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+        const d = dist * (0.7 + Math.random() * 0.6);
+        // snap to a 3px grid so the sparks stay "pixel"
+        const dx = Math.round(Math.cos(angle) * d / 3) * 3;
+        const dy = Math.round(Math.sin(angle) * d / 3) * 3;
+        spark.animate(
+            [{ transform: 'translate(0, 0) scale(1)', opacity: 1 },
+             { transform: `translate(${dx}px, ${dy}px) scale(0.5)`, opacity: 0 }],
+            { duration: 420, easing: 'steps(6)' }
+        ).onfinish = () => spark.remove();
+    }
+}
+
+document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('video, .tv-timeline')) return;
+    burst(e.clientX, e.clientY);
+});
+
+/* ---------- Snowflakes dodge the mouse ---------- */
+if (!reduceMotion && window.matchMedia('(pointer: fine)').matches) {
+    const flakes = Array.from(document.querySelectorAll('.snowflake'));
+    flakes.forEach(f => { f.style.transition = 'translate 0.6s ease-out'; });
+    let mouse = null;
+    let dodgeQueued = false;
+
+    function dodge() {
+        dodgeQueued = false;
+        if (!mouse) return;
+        const radius = 130;
+        flakes.forEach(f => {
+            const r = f.getBoundingClientRect();
+            // position without our own offset
+            const [ox, oy] = (f.dataset.offset || '0,0').split(',').map(Number);
+            const cx = r.left + r.width / 2 - ox;
+            const cy = r.top + r.height / 2 - oy;
+            const dx = cx - mouse.x;
+            const dy = cy - mouse.y;
+            const dist = Math.hypot(dx, dy);
+            let nx = 0, ny = 0;
+            if (dist < radius && dist > 0.1) {
+                const push = (1 - dist / radius) * 70;
+                nx = Math.round(dx / dist * push);
+                ny = Math.round(dy / dist * push);
+            }
+            if (f.dataset.offset !== `${nx},${ny}`) {
+                f.dataset.offset = `${nx},${ny}`;
+                f.style.translate = `${nx}px ${ny}px`;
+            }
+        });
+    }
+
+    window.addEventListener('pointermove', (e) => {
+        mouse = { x: e.clientX, y: e.clientY };
+        if (!dodgeQueued) { dodgeQueued = true; requestAnimationFrame(dodge); }
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => {
+        mouse = null;
+        flakes.forEach(f => { f.dataset.offset = '0,0'; f.style.translate = '0px 0px'; });
+    });
+}

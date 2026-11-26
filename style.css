@@ -13,7 +13,7 @@ body {
     font-family: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial;
     background: linear-gradient(180deg, #0a1935 0%, #020c1e 100%);
     color: #e9f6ff;
-    overflow-x: hidden;
+    overflow-x: clip;   /* clip, not hidden: hidden turns body into a 2nd scroll box (2nd scrollbar) */
     position: relative;
     min-height: 100vh;
 }
@@ -1294,4 +1294,262 @@ nav a:hover { color: var(--accent); text-decoration: none; }
 .back-skills .skill-icon {
     width: 16px;
     height: 16px;
+}
+
+/* ---------- Pop-up: scroll lock (the page behind stays still) ---------- */
+html.modal-open {
+    overflow: hidden;
+    scrollbar-gutter: stable; /* no layout jump when the page scrollbar disappears */
+}
+html.modal-open body { overflow: hidden; }
+.modal,
+.modal-content { overscroll-behavior: contain; } /* no scroll chaining to the page */
+.modal-content:focus { outline: none; }
+
+/* ---------- Projects taken off the portfolio (kept in the HTML) ----------
+   To show one again, remove "project-off" from its <article class="cartouche ..."> */
+.cartouche.project-off { display: none !important; }
+
+
+/* =====================================================================
+   Creative pass: dawn sky, snow piles, project colours
+   and small interactions.
+   Pixel art lives in assets/deco/ (1 art pixel = 4 screen px).
+   ===================================================================== */
+
+/* ---------- Sky: night at the top of the page, dawn at the bottom ---------- */
+body { background: #050f24; }
+
+.sky {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    pointer-events: none;
+    /* Night; Javascript.js blends it towards dawn while scrolling */
+    background: linear-gradient(180deg, #0a1935 0%, #0b1a3c 55%, #071330 100%);
+}
+
+/* Snow piling up at the bottom of the screen, behind the content */
+.snow-bank {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 40px;
+    z-index: -1;
+    pointer-events: none;
+    background: url("assets/deco/snow-bank.svg") repeat-x left bottom / 192px 40px;
+    transform: translateY(calc((1 - var(--bank, 0)) * 100%));
+}
+
+.hero { position: relative; }
+
+/* ---------- Snow piles & icicles ---------- */
+.hero-text { position: relative; }
+
+.snow-cap, .icicles {
+    position: absolute;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    z-index: 2;
+}
+
+/* Name panel: snow covering the whole top edge, heaped on the corners,
+   hanging over the front and sliding down the sides.
+   The art's baseline (row 11 of 18) sits on the top of the panel frame. */
+.snow-top {
+    --px: 4px;                                   /* size of one art pixel */
+    position: absolute;
+    left: -10px;
+    right: -10px;
+    top: calc(-6px - 11 * var(--px));
+    height: calc(18 * var(--px));
+    pointer-events: none;
+    z-index: 2;
+    background:
+        url("assets/deco/snow-top-left.svg")  left top  / calc(72 * var(--px)) 100% no-repeat,
+        url("assets/deco/snow-top-right.svg") right top / calc(52 * var(--px)) 100% no-repeat;
+}
+
+/* tileable middle layer, between the two corner heaps */
+.snow-top::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(60 * var(--px));
+    right: calc(44 * var(--px));
+    z-index: -1;
+    background: url("assets/deco/snow-top-mid.svg") left top / calc(64 * var(--px)) 100% repeat-x;
+}
+
+.icicles--panel {
+    left: 6%;
+    width: 288px;
+    max-width: 70%;
+    height: 32px;
+    top: calc(100% + 2px);
+    background: url("assets/deco/icicles.svg") repeat-x 0 0 / 96px 32px;
+}
+
+/* TV: cap on top of the PICO-8 screen */
+.snow-cap--tv {
+    width: 160px;
+    height: 20px;
+    left: 16%;
+    top: calc(0.8% - 16px);
+    background-image: url("assets/deco/snow-cap.svg");
+    z-index: 11;            /* above the TV frame image */
+}
+
+/* Cartridges: snow on the top edge, shaken off when the cartridge flips */
+.cartouche::before {
+    content: "";
+    position: absolute;
+    left: 27%;
+    top: calc(4% - 16px);
+    width: 160px;
+    height: 20px;
+    background: url("assets/deco/snow-cap.svg") no-repeat 0 0 / 100% 100%;
+    pointer-events: none;
+    z-index: 3;
+    transition: transform 0.35s steps(4), opacity 0.35s steps(4);
+}
+
+.cartouche:nth-child(even)::before { left: auto; right: 27%; transform: scaleX(-1); }
+
+.cartouche:hover::before {
+    transform: translateY(26px);
+    opacity: 0;
+}
+.cartouche:nth-child(even):hover::before { transform: scaleX(-1) translateY(26px); }
+
+/* ---------- One colour per project: coloured plastic cartridges ----------
+   assets/cartridges/<id>-front.png / -back.png are Cartouche.png and CartoucheBack.png
+   recoloured (same pixel art, grey ramp swapped for a colour ramp).
+   --cart-ink is the darkest step of each ramp, used to outline the label text. */
+.cartouche { --cart-ink: #3a3a3a; }
+
+#soko1977 { --cart-ink: #56301a; }
+#soko1977 .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/soko1977-front.png"); }
+#soko1977 .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/soko1977-back.png"); }
+#spacejanitors { --cart-ink: #2e2947; }
+#spacejanitors .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/spacejanitors-front.png"); }
+#spacejanitors .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/spacejanitors-back.png"); }
+#ataleamidstmemories { --cart-ink: #2c4244; }
+#ataleamidstmemories .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/ataleamidstmemories-front.png"); }
+#ataleamidstmemories .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/ataleamidstmemories-back.png"); }
+#rush { --cart-ink: #572119; }
+#rush .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/rush-front.png"); }
+#rush .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/rush-back.png"); }
+#tokotem { --cart-ink: #242e4c; }
+#tokotem .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/tokotem-front.png"); }
+#tokotem .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/tokotem-back.png"); }
+#thelasthaven { --cart-ink: #502042; }
+#thelasthaven .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/thelasthaven-front.png"); }
+#thelasthaven .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/thelasthaven-back.png"); }
+#slimeit { --cart-ink: #2e452b; }
+#slimeit .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/slimeit-front.png"); }
+#slimeit .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/slimeit-back.png"); }
+#crochit { --cart-ink: #531e29; }
+#crochit .cartouche-front .cartouche-frame { background-image: url("assets/cartridges/crochit-front.png"); }
+#crochit .cartouche-back .cartouche-frame { background-image: url("assets/cartridges/crochit-back.png"); }
+
+/* Label text: white with a 2px pixel outline in the cartridge's dark tone */
+.cartouche-title,
+.cartouche-subtitle {
+    color: #fff;
+    text-shadow:
+        2px 0 0 var(--cart-ink), -2px 0 0 var(--cart-ink),
+        0 2px 0 var(--cart-ink), 0 -2px 0 var(--cart-ink),
+        2px 2px 0 var(--cart-ink), -2px 2px 0 var(--cart-ink),
+        2px -2px 0 var(--cart-ink), -2px -2px 0 var(--cart-ink);
+}
+
+.cartouche-subtitle {
+    color: var(--cart-ink);      /* dark ink printed on the plastic: crisper than an outline at 12px */
+    text-shadow: none;
+    font-weight: 600;
+}
+
+/* The pop-up takes the colour of the opened project (set in Javascript.js) */
+.modal .modal-close { color: var(--ink); }
+.modal-text h2 { border-bottom: 4px solid var(--accent); display: inline-block; padding-bottom: 2px; }
+
+/* ---------- Rising sun behind the footer mountains ---------- */
+footer { overflow-x: clip; }   /* the sun glow never widens the page */
+.dawn-sun {
+    position: absolute;
+    left: 68%;
+    bottom: 100%;
+    width: 124px;
+    height: 124px;
+    z-index: -1;
+    pointer-events: none;
+    background: url("assets/deco/sun.svg") no-repeat center / 100% 100%;
+    transform: translateY(calc(108% - var(--sunrise, 0) * 80%));
+}
+
+.dawn-sun::after {
+    content: "";
+    position: absolute;
+    inset: -70% -70% 0;   /* glow only above/around: never below the footer */
+    background: radial-gradient(closest-side, rgba(255, 196, 120, 0.45), rgba(255, 140, 110, 0.12) 60%, transparent);
+    opacity: var(--sunrise, 0);
+}
+
+/* ---------- Click "dash" particles ---------- */
+.dash-spark {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    z-index: 200;
+    pointer-events: none;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 900px) {
+    .snow-cap--tv { width: 120px; height: 15px; top: calc(0.8% - 11px); }
+    .hero-text { margin-top: 40px; }      /* room for the snow above the panel */
+}
+
+/* ---------- Respect "reduce motion" ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .cartouche::before { transition: none; }
+}
+
+/* Longer title (Game Designer & Programmer): put it under the name */
+@media (min-width: 901px) {
+    h1 { line-height: 1.1; }
+    h1 span {
+        display: block;
+        font-size: 19px;
+        margin-top: 4px;
+    }
+}
+
+/* Phones: the longer title + nav must fit on one row */
+@media (min-width: 361px) and (max-width: 480px) {
+    .logo-window { gap: 8px; }
+    h1 span { font-size: 9.5px; letter-spacing: 0; }
+    nav ul { gap: 8px; }
+    nav a { font-size: 12.5px; }
+}
+@media (max-width: 360px) {
+    nav ul { gap: 6px; }
+    nav a { font-size: 11.5px; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+    header { padding: 10px 16px; }
+    .logo-window { gap: 20px; }
+}
+/* Tablets: give the name panel enough room next to the TV */
+@media (min-width: 901px) and (max-width: 1150px) {
+    .hero-text { flex: 0 0 340px; }
+}
+
+/* Narrow panel (tablets, phones): smaller snow pixels so both heaps fit */
+@media (max-width: 1150px) {
+    .snow-top { --px: 3px; }
 }
