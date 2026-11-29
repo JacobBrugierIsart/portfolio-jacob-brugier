@@ -390,10 +390,10 @@ const birdImg = document.querySelector('.bird-character');
 const bubble = document.querySelector('.bubble-text');
 const birdLines = [
     'Looking for an internship!\n- Feb-Apr 2027\n- 1 to 3 months\n- Full time\n- Game programming\n- Game design\n- QA testing',
-    'Click a cartridge to see the game, the video and what Jacob did on it.',
-    'Soko 1977 was his internship in Berlin. 4 months, all in English!',
-    'You can find his resume (PDF) at the very bottom of the page.',
-    'Want to hire him? His email is in the footer too. Tweet!'
+    'Click a cartridge to see the game, the video and what I did on it.',
+    'Soko 1977 was my internship in Berlin. 4 months, all in English!',
+    'You can find my resume (PDF) at the very bottom of the page.',
+    'Want to hire me? My email is in the footer too. Tweet!'
 ];
 let birdIndex = 0;
 let typingTimer = null;
