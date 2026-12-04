@@ -563,6 +563,50 @@ window.addEventListener('scroll', toggleScrollHint, { passive: true });
 toggleScrollHint();
 
 
+/* ---------- 6c. Email links: also copy the address ----------
+   A mailto: link only works when the computer has a mail app set up (many people use
+   Gmail / Outlook in the browser, and then the click does nothing). So the click still
+   opens the mail app when there is one, and always copies the address + says so. */
+const copyToast = document.querySelector('.copy-toast');
+let toastTimer = null;
+
+function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+    }
+    // older browsers / http: temporary text field
+    return new Promise((resolve, reject) => {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.appendChild(field);
+        field.select();
+        const ok = document.execCommand('copy');
+        field.remove();
+        ok ? resolve() : reject();
+    });
+}
+
+function showToast(title, detail) {
+    const strong = document.createElement('strong');
+    strong.textContent = detail;
+    copyToast.replaceChildren(title, strong);
+    copyToast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => copyToast.classList.remove('is-visible'), 4000);
+}
+
+document.querySelectorAll('a[href^="mailto:"]').forEach(link => {
+    link.addEventListener('click', () => {
+        const address = decodeURIComponent(link.getAttribute('href').slice(7).split('?')[0]);
+        copyText(address)
+            .then(() => showToast('Email address copied!', address))
+            .catch(() => showToast('My email address:', address));
+    });
+});
+
+
 /* ---------- 7. Small interactions ---------- */
 
 /* Click "dash" sparks */

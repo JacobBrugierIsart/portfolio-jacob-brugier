@@ -1424,6 +1424,46 @@ main {
 }
 
 
+/* ---------- 10c. "Email copied" message ---------- */
+.copy-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 120px;
+    z-index: 300;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 10px 14px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: #e9f6ff;
+    background: var(--panel);
+    box-shadow:
+        0 -4px 0 0 var(--accent), 0 4px 0 0 var(--accent),
+        -4px 0 0 0 var(--accent), 4px 0 0 0 var(--accent),
+        8px 8px 0 0 #000814;
+    transform: translate(-50%, 12px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s steps(3), transform 0.2s steps(3), visibility 0.2s;
+}
+
+.copy-toast.is-visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    visibility: visible;
+}
+
+.copy-toast strong {
+    display: block;
+    font-weight: 700;
+    color: var(--ice);
+    overflow-wrap: anywhere;
+}
+
+
 /* ---------- 11. Footer & sun ---------- */
 footer {
     position: relative;
