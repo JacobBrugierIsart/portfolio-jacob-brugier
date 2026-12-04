@@ -331,6 +331,11 @@ main {
 
 .hero-text p:last-of-type { margin-bottom: 20px; }
 
+/* comfortable reading: about 65 characters per line */
+.hero-text p,
+.modal-text p,
+.tasks-list { max-width: 65ch; }
+
 .hero-text p a {
     color: var(--ice);
     text-decoration-thickness: 2px;
@@ -340,14 +345,14 @@ main {
 .hero-text p a:hover { color: #fff; }
 
 /* Internship search: first thing a recruiter reads, on every screen size */
+/* body font, not the pixel one: dates and numbers must read at a glance */
 .hero-text .hero-status {
     display: flex;
     align-items: flex-start;
     gap: 10px;
     margin-bottom: 14px;
-    font-family: var(--pixel-font);
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.4;
     color: #fff;
     opacity: 1;
@@ -503,8 +508,7 @@ main {
     opacity: 0.8;
 }
 
-.skill-icon,
-.filter-icon {
+.skill-icon {
     width: 20px;
     height: 20px;
     object-fit: contain;
@@ -787,12 +791,16 @@ main {
         2px -2px 0 var(--cart-ink), -2px -2px 0 var(--cart-ink);
 }
 
+/* stays inside the label (between the two plastic ridges), wraps to 2 lines if needed */
 .cartouche-subtitle {
-    height: 24px;
-    margin: 0 16px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    margin: 0 22% 8px;
     font-size: 12px;
     font-weight: 600;
-    line-height: 24px;
+    line-height: 1.25;
     color: var(--cart-ink);
 }
 
@@ -1118,9 +1126,8 @@ main {
 .modal-role {
     flex-basis: 100%;
     order: 3;
-    font-family: var(--pixel-font);
-    font-size: 17px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     color: #fff;
 }
 
@@ -1314,11 +1321,9 @@ main {
     min-width: 112px;
     max-width: 154px;
     padding: 8px 10px 16px;
-    font-family: var(--pixel-font);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.35;
-    letter-spacing: 0.2px;
     text-align: left;
     overflow-wrap: break-word;
     color: #000;
@@ -1372,6 +1377,12 @@ main {
 .bubble.typing::after { visibility: hidden; }
 
 @keyframes bubble-blink { 50% { opacity: 0; } }
+
+
+/* the bird sits in the left margin: hidden when that margin is too narrow for it */
+@media (max-width: 1399px) {
+    .bird-bubble-container { display: none; }
+}
 
 
 /* ---------- 10b. "Scroll down" hint (only at the very top of the page) ---------- */
@@ -1594,8 +1605,7 @@ footer::before {
     }
 
     .filter-buttons {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        flex: none;
         justify-content: center;
         gap: 8px;
         width: 100%;
@@ -1630,8 +1640,6 @@ footer::before {
     .hero-text h1 { font-size: 26px; }
     .section-title { font-size: 26px; }
 
-    .bird-bubble-container { display: none; }
-
     .footer-inner {
         flex-direction: column;
         gap: 20px;
@@ -1640,14 +1648,32 @@ footer::before {
     .footer-links { flex-direction: column; }
 }
 
-/* Phones: smaller pixels for the mountains and the cartridge snow */
-@media (max-width: 600px) {
-    .mountains { --mpx: 3px; }
+/* Tablets: two cartridges per row */
+@media (min-width: 700px) and (max-width: 900px) {
+    .projects { grid-template-columns: repeat(2, 1fr); }
+}
 
+/* Phones: filters in a 2 x 2 grid, no scroll hint (it would cover the text) */
+@media (max-width: 600px) {
+    .filter-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .scroll-hint { display: none; }
+}
+
+/* Phones and 2-column tablets: smaller pixels for the cartridge snow */
+@media (max-width: 600px), (min-width: 700px) and (max-width: 900px) {
     .cartouche { --spx: 3px; }
     .cartouche:nth-child(6n+2) { --cap: url("assets/deco/cap-a.svg"); --cap-cols: 40; --cap-x: 30%; }
     .cartouche:nth-child(6n+3),
     .cartouche:nth-child(6n+5) { --side: url("assets/deco/cap-s1.svg"); --side-cols: 18; }
+}
+
+/* Phones: smaller pixels for the mountains */
+@media (max-width: 600px) {
+    .mountains { --mpx: 3px; }
 }
 
 /* Phones: the title and the menu must fit on one row */
@@ -1667,8 +1693,14 @@ footer::before {
     nav a { font-size: 11.5px; }
 }
 
-@media (max-width: 340px) {
+/* Small phones: no logo, so "Contact" is never cut off */
+@media (max-width: 400px) {
     .mountain-logo { display: none; }
+}
+
+/* Tiny phones (320px): the name alone, so the whole menu still fits */
+@media (max-width: 340px) {
+    .site-title span { display: none; }
 }
 
 

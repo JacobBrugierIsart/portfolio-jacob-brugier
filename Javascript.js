@@ -101,15 +101,12 @@ const skillIcons = {
     Unreal: 'assets/icons/unreal-icon.png',
     Csharp: 'assets/icons/csharp-icon.png',
     English: 'assets/icons/english-icon.png',
-    HTML: 'assets/icons/html-icon.png',
     Blender: 'assets/icons/blender-icon.png',
     Git: 'assets/icons/git-icon.png'
 };
 
 const skillLabels = {
-    Csharp: 'C#',
-    GroupProject: 'Team Project',
-    SoloProject: 'Solo Project'
+    Csharp: 'C#'
 };
 
 function makeSkillBadge(skill) {
@@ -130,6 +127,10 @@ function makeSkillBadge(skill) {
 
 const readList = (cartouche, key) => JSON.parse(cartouche.dataset[key] || '[]');
 
+// "Team Project" / "Solo Project" are kinds of project (filters, role line), not skills
+const projectTypes = ['GroupProject', 'SoloProject', 'GameJam'];
+const readSkills = cartouche => readList(cartouche, 'skills').filter(skill => !projectTypes.includes(skill));
+
 
 /* ---------- 3. Project cartridges ---------- */
 const cartouches = document.querySelectorAll('.cartouche');
@@ -144,7 +145,7 @@ cartouches.forEach(cartouche => {
         role.textContent = cartouche.dataset.role;
         backContent.prepend(role);
     }
-    readList(cartouche, 'skills').forEach(skill => backSkills.appendChild(makeSkillBadge(skill)));
+    readSkills(cartouche).forEach(skill => backSkills.appendChild(makeSkillBadge(skill)));
 
     // The title (an <h3>, so screen readers can jump from project to project) holds a real
     // button for the keyboard; a click anywhere on the cartridge opens the pop-up too.
@@ -300,7 +301,7 @@ function openProject(cartouche, opener) {
     modalVideo.muted = true;
     modalVideo.play().catch(() => {});         // autoplay can be refused: the play button is there
 
-    modalSkills.replaceChildren(...readList(cartouche, 'skills').map(makeSkillBadge));
+    modalSkills.replaceChildren(...readSkills(cartouche).map(makeSkillBadge));
 
     const tasks = readList(cartouche, 'tasks');
     modalTasksHeading.hidden = tasks.length === 0;
