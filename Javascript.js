@@ -108,7 +108,7 @@ const skillIcons = {
 
 const skillLabels = {
     Csharp: 'C#',
-    GroupProject: 'Group Project',
+    GroupProject: 'Team Project',
     SoloProject: 'Solo Project'
 };
 
@@ -135,22 +135,97 @@ const readList = (cartouche, key) => JSON.parse(cartouche.dataset[key] || '[]');
 const cartouches = document.querySelectorAll('.cartouche');
 
 cartouches.forEach(cartouche => {
-    // Back side: skills used on the project
+    // Back side: role / context of the project, then the skills used on it
+    const backContent = cartouche.querySelector('.back-content');
     const backSkills = cartouche.querySelector('.back-skills');
+    if (cartouche.dataset.role) {
+        const role = document.createElement('p');
+        role.className = 'back-role';
+        role.textContent = cartouche.dataset.role;
+        backContent.prepend(role);
+    }
     readList(cartouche, 'skills').forEach(skill => backSkills.appendChild(makeSkillBadge(skill)));
 
-    // Click, or Enter / Space with the keyboard, opens the pop-up
-    cartouche.tabIndex = 0;
-    cartouche.setAttribute('role', 'button');
-    cartouche.setAttribute('aria-label', `${cartouche.dataset.title}: open the project`);
-    cartouche.addEventListener('click', () => openProject(cartouche));
-    cartouche.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openProject(cartouche);
-        }
-    });
+    // The title (an <h3>, so screen readers can jump from project to project) holds a real
+    // button for the keyboard; a click anywhere on the cartridge opens the pop-up too.
+    const title = cartouche.querySelector('.cartouche-title');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'cartouche-open';
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.append(...title.childNodes);
+    title.appendChild(open);
+    cartouche.addEventListener('click', () => openProject(cartouche, open));
 });
+
+/* Back side: a short muted gameplay loop plays on the screen while the cartridge is hovered.
+   The clip is only downloaded on the first hover; touch screens and reduced motion keep the picture. */
+const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+const saveData = navigator.connection && navigator.connection.saveData;
+const FLIP_MS = 800;                            // same as the .cartouche-inner transition
+
+function setupPreview(cartouche) {
+    const src = cartouche.dataset.preview;
+    const screen = cartouche.querySelector('.cartouche-back .cartouche-screen');
+    if (!src || !screen || reduceMotion || saveData) return;
+
+    const video = document.createElement('video');
+    video.className = 'cartouche-back-video';
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'none';
+    video.disablePictureInPicture = true;
+    video.setAttribute('aria-hidden', 'true');
+    screen.appendChild(video);
+
+    const preview = { video, screen, timer: null };
+    cartouche.preview = preview;
+
+    // the screen "switches on" only once frames are really coming
+    video.addEventListener('playing', () => {
+        if (cartouche.matches(':hover')) screen.classList.add('is-playing');
+    });
+
+    cartouche.addEventListener('mouseenter', () => {
+        if (!canHover.matches) return;
+        clearTimeout(preview.timer);
+        if (!video.src) video.src = src;
+        video.play().catch(() => {});
+    });
+    cartouche.addEventListener('mouseleave', () => stopPreview(cartouche));
+}
+
+// keep the clip running while the cartridge flips back, then switch the screen off
+function stopPreview(cartouche, now = false) {
+    const preview = cartouche.preview;
+    if (!preview) return;
+    clearTimeout(preview.timer);
+    const off = () => {
+        preview.video.pause();
+        preview.screen.classList.remove('is-playing');
+        if (preview.video.readyState > 0) preview.video.currentTime = 0;
+    };
+    if (now) off();
+    else preview.timer = setTimeout(off, FLIP_MS);
+}
+
+cartouches.forEach(setupPreview);
+
+/* The back picture is only seen when a mouse flips the cartridge: on touch screens it is
+   never downloaded, on desktop it is fetched once the rest of the page has loaded. */
+function loadBackImages() {
+    document.querySelectorAll('.cartouche-back-image[data-src]').forEach(img => {
+        img.src = img.dataset.src;
+        img.removeAttribute('data-src');
+    });
+}
+if (canHover.matches) {
+    if (document.readyState === 'complete') loadBackImages();
+    else window.addEventListener('load', loadBackImages, { once: true });
+} else {
+    canHover.addEventListener('change', loadBackImages, { once: true });
+}
 
 /* Filters */
 const filterButtons = document.querySelectorAll('.filter-btn');
@@ -158,7 +233,10 @@ const filterButtons = document.querySelectorAll('.filter-btn');
 filterButtons.forEach(button => {
     button.addEventListener('click', () => {
         const filter = button.dataset.filter;
-        filterButtons.forEach(btn => btn.classList.toggle('active', btn === button));
+        filterButtons.forEach(btn => {
+            btn.classList.toggle('active', btn === button);
+            btn.setAttribute('aria-pressed', btn === button);
+        });
         cartouches.forEach(cartouche => {
             const tags = (cartouche.dataset.tags || '').split(',');
             cartouche.classList.toggle('hidden', filter !== 'all' && !tags.includes(filter));
@@ -172,27 +250,30 @@ const modal = document.getElementById('previewModal');
 const modalContent = modal.querySelector('.modal-content');
 const modalClose = modal.querySelector('.modal-close');
 const modalVideo = modal.querySelector('.tv-screen video');
-const modalTitle = modal.querySelector('.modal-text h2');
-const modalDescription = modal.querySelector('.modal-text p');
-const modalTasksHeading = modal.querySelector('.modal-text h3');
+const modalTitle = modal.querySelector('#modalTitle');
+const modalRole = modal.querySelector('.modal-role');
+const modalCta = modal.querySelector('.modal-cta');
+const modalDescription = modal.querySelector('.modal-description');
+const modalTasksHeading = modal.querySelector('.tasks-heading');
 const modalTasksList = modal.querySelector('.tasks-list');
 const modalSkills = modal.querySelector('.modal-skills .skills-container');
 const gallerySection = modal.querySelector('.modal-gallery-section');
 const galleryContainer = modal.querySelector('.gallery-container');
 const linkSection = modal.querySelector('.modal-pdf-section');
-const linkButton = linkSection.querySelector('.pdf-open-btn');
+const linkButton = linkSection.querySelector('.link-btn');
 const linkIcon = linkSection.querySelector('.link-icon');
+const thumb = src => src.replace('assets/images/', 'assets/images/thumbs/');
 
 let galleryPhotos = [];
 let lastFocused = null;
 
 function lockPage() {
-    document.documentElement.classList.toggle('modal-open',
-        modal.classList.contains('show') || photoViewer.classList.contains('show'));
+    document.documentElement.classList.toggle('modal-open', modal.open || photoViewer.open);
 }
 
-function openProject(cartouche) {
+function openProject(cartouche, opener) {
     const data = cartouche.dataset;
+    stopPreview(cartouche, true);              // the pop-up plays the full video
     const color = data.color || '#ff4f6d';
 
     // the pop-up takes the colour of the project
@@ -201,7 +282,19 @@ function openProject(cartouche) {
     modal.style.setProperty('--frame', `color-mix(in srgb, ${color} 45%, #061a2b)`);
 
     modalTitle.textContent = data.title;
+    modalRole.textContent = data.role || '';
+    modalRole.hidden = !data.role;
     modalDescription.textContent = data.description;
+
+    // "Play on Steam" / letter of recommendation: right next to the title
+    modalCta.hidden = !data.linkHref;
+    if (data.linkHref) {
+        modalCta.href = data.linkHref;
+        modalCta.querySelector('.cta-label').textContent = data.ctaLabel || data.linkLabel || 'Open';
+        const ctaIcon = modalCta.querySelector('.link-icon');
+        ctaIcon.hidden = !data.linkIcon;
+        if (data.linkIcon) ctaIcon.src = data.linkIcon;
+    }
 
     modalVideo.src = data.videosrc || '';
     modalVideo.muted = true;
@@ -220,11 +313,13 @@ function openProject(cartouche) {
     galleryPhotos = readList(cartouche, 'photos');
     gallerySection.hidden = galleryPhotos.length === 0;
     galleryContainer.replaceChildren(...galleryPhotos.map((src, index) => {
-        const item = document.createElement('div');
+        const item = document.createElement('button');
+        item.type = 'button';
         item.className = 'gallery-item';
         item.dataset.index = index;
+        item.setAttribute('aria-label', `Enlarge screenshot ${index + 1}`);
         const img = document.createElement('img');
-        img.src = src;
+        img.src = thumb(src);                      // small copy here, full size in the viewer
         img.alt = `${data.title} screenshot ${index + 1}`;
         img.loading = 'lazy';
         item.appendChild(img);
@@ -243,24 +338,27 @@ function openProject(cartouche) {
 
     if (cartouche.id) history.replaceState(null, '', '#' + cartouche.id);
 
-    lastFocused = document.activeElement;
-    modal.classList.add('show');
-    modal.setAttribute('aria-hidden', 'false');
+    lastFocused = opener || document.activeElement;
+    if (!modal.open) modal.showModal();            // focus stays trapped inside, Escape closes it
     lockPage();
     modalContent.scrollTop = 0;
     modalContent.focus({ preventScroll: true });   // arrows / space / PageDown scroll the pop-up
 }
 
 function closeProject() {
-    modal.classList.remove('show');
-    modal.setAttribute('aria-hidden', 'true');
+    if (modal.open) modal.close();                 // cleanup happens in the "close" event
+}
+
+// runs however the pop-up is closed: button, click outside, or Escape (handled by the browser)
+modal.addEventListener('close', () => {
+    if (photoViewer.open) photoViewer.close();
     modalVideo.pause();
     modalVideo.removeAttribute('src');
     modalVideo.load();                             // stops downloading the video
     history.replaceState(null, '', location.pathname);
     lockPage();
     if (lastFocused) lastFocused.focus({ preventScroll: true });
-}
+});
 
 modalContent.tabIndex = -1;
 modalClose.addEventListener('click', closeProject);
@@ -344,19 +442,23 @@ function showPhoto(index) {
     photoImage.src = galleryPhotos[photoIndex];
 }
 
+let photoOpener = null;
+
 function openPhoto(index) {
     showPhoto(index);
-    photoViewer.classList.add('show');
-    photoViewer.setAttribute('aria-hidden', 'false');
+    photoOpener = document.activeElement;
+    photoViewer.showModal();                       // opens on top of the project pop-up
     lockPage();
 }
 
 function closePhoto() {
-    photoViewer.classList.remove('show');
-    photoViewer.setAttribute('aria-hidden', 'true');
-    lockPage();
-    modalContent.focus({ preventScroll: true });   // back to the project pop-up
+    if (photoViewer.open) photoViewer.close();
 }
+
+photoViewer.addEventListener('close', () => {
+    lockPage();
+    if (modal.open) (photoOpener && modal.contains(photoOpener) ? photoOpener : modalContent).focus({ preventScroll: true });
+});
 
 photoClose.addEventListener('click', closePhoto);
 photoViewer.addEventListener('click', (e) => {
@@ -366,51 +468,69 @@ photoViewer.querySelector('.left-arrow').addEventListener('click', () => showPho
 photoViewer.querySelector('.right-arrow').addEventListener('click', () => showPhoto(photoIndex + 1));
 photoViewer.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });   // nothing to scroll
 
-// Keyboard: Escape closes the top-most pop-up, arrows browse the photos
-document.addEventListener('keydown', (e) => {
-    if (photoViewer.classList.contains('show')) {
-        if (e.key === 'Escape') closePhoto();
-        else if (e.key === 'ArrowLeft') showPhoto(photoIndex - 1);
-        else if (e.key === 'ArrowRight') showPhoto(photoIndex + 1);
-    } else if (e.key === 'Escape' && modal.classList.contains('show')) {
-        closeProject();
-    }
+// Keyboard: arrows browse the photos (Escape is handled by the <dialog> itself)
+photoViewer.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') showPhoto(photoIndex - 1);
+    else if (e.key === 'ArrowRight') showPhoto(photoIndex + 1);
 });
 
 // Shared link to a project (…/#tokotem) opens its pop-up
 const linkedProject = location.hash && document.getElementById(location.hash.slice(1));
 if (linkedProject && linkedProject.classList.contains('cartouche') && !linkedProject.classList.contains('project-off')) {
     document.getElementById('projects').scrollIntoView();
-    openProject(linkedProject);
+    openProject(linkedProject, linkedProject.querySelector('.cartouche-open'));
 }
 
 
 /* ---------- 6. Talking bird ---------- */
 const birdImg = document.querySelector('.bird-character');
-const bubble = document.querySelector('.bubble-text');
+const bubble = document.querySelector('.bubble');
+const bubbleText = bubble.querySelector('.bubble-text');
 const birdLines = [
-    'Looking for an internship!\n- Feb-Apr 2027\n- 1 to 3 months\n- Full time\n- Game programming\n- Game design\n- QA testing',
+    'Looking for an internship!\n- Feb–Apr 2027\n- 1 to 3 months, full time\n- Game programming\n- Game design\n- QA testing',
     'Click a cartridge to see the game, the video and what I did on it.',
     'Soko 1977 was my internship in Berlin. 4 months, all in English!',
-    'You can find my resume (PDF) at the very bottom of the page.',
-    'Want to hire me? My email is in the footer too. Tweet!'
+    'My resume (PDF) is in the panel next to the TV, and at the bottom of the page.',
+    'Want to hire me? Hit "Email me" in the panel. Tweet!'
 ];
+const TYPE_MS = 14;                             // per letter
 let birdIndex = 0;
 let typingTimer = null;
 
+// invisible copy of the bubble: gives the size the next line needs before it is typed
+const bubbleMeasure = document.createElement('div');
+bubbleMeasure.className = 'bubble-measure';
+bubbleMeasure.setAttribute('aria-hidden', 'true');
+bubble.parentElement.appendChild(bubbleMeasure);
+
+function fitBubble(text) {
+    bubbleMeasure.textContent = text;
+    const box = bubbleMeasure.getBoundingClientRect();   // fractional size: no unwanted wrap
+    bubble.style.width = Math.ceil(box.width + 1) + 'px';
+    bubble.style.height = Math.ceil(box.height) + 'px';
+}
+
 function sayLine(text) {
     clearInterval(typingTimer);
-    bubble.textContent = '';
+    typingTimer = null;
+    fitBubble(text);
+    if (reduceMotion) {
+        bubbleText.textContent = text;
+        bubble.classList.remove('typing');
+        return;
+    }
+    bubbleText.textContent = '';
     bubble.classList.add('typing');
     let i = 0;
     typingTimer = setInterval(() => {
-        bubble.textContent = text.slice(0, ++i);
+        i += 2;                                  // two letters per tick: quick but still "typed"
+        bubbleText.textContent = text.slice(0, i);
         if (i >= text.length) {
             clearInterval(typingTimer);
             typingTimer = null;
             bubble.classList.remove('typing');
         }
-    }, 28);
+    }, TYPE_MS * 2);
 }
 
 function nextBirdLine() {
@@ -418,7 +538,7 @@ function nextBirdLine() {
         // clicked while typing: show the whole line at once
         clearInterval(typingTimer);
         typingTimer = null;
-        bubble.textContent = birdLines[birdIndex];
+        bubbleText.textContent = birdLines[birdIndex];
         bubble.classList.remove('typing');
         return;
     }
@@ -428,7 +548,18 @@ function nextBirdLine() {
 
 birdImg.addEventListener('click', nextBirdLine);
 bubble.addEventListener('click', nextBirdLine);
+// the font changes the size of the text: measure again once it is loaded
 sayLine(birdLines[0]);
+if (document.fonts) document.fonts.ready.then(() => fitBubble(birdLines[birdIndex]));
+
+
+/* ---------- 6b. "Scroll down" hint: only while the page is at the very top ---------- */
+const scrollHint = document.querySelector('.scroll-hint');
+function toggleScrollHint() {
+    scrollHint.classList.toggle('is-hidden', window.scrollY > 4);
+}
+window.addEventListener('scroll', toggleScrollHint, { passive: true });
+toggleScrollHint();
 
 
 /* ---------- 7. Small interactions ---------- */
